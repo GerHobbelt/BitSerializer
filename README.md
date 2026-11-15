@@ -13,14 +13,13 @@
 - Seamless handling of optional and required fields, bypassing the need to use `std::optional`.
 - Configurable set of policies to control overflow and type mismatch errors.
 - Serialization support for almost all STD containers and types (including Unicode strings like `std::u16string`).
-- Payload passthrough of unprocessed data structures with minimal serialization overhead.²
+- Payload passthrough of unprocessed data structures with minimal serialization overhead.
 - Enums can be serialized as integers or strings, giving you full control over representation.
 - Efficient deserialization from streams with bounded memory usage (built-in JSON/CSV/MsgPack archives).
 - Full Unicode support with automatic detection and transcoding (except YAML).
 - Built-in string conversion for enums, classes, chrono types and UTF encoding.
 
  ¹ Non-intrusive — serialization logic is defined outside user classes, so their source code stays unchanged.<br />
- ² Payload passthrough is currently supported by the JSON and MsgPack archives.
 
 ### Supported formats:
 | Format | Dependency | Encoding | Pretty format | Payload passthrough | Streaming |
@@ -203,8 +202,6 @@ Below is a comparison of the serialized output sizes (in bytes) for the same tes
 
 For this test model, MsgPack (10863 bytes) is smaller than JSON (12481), YAML (13290) and XML (15636). CSV is the most compact format (8886 bytes), making it a good choice for storage and transmission of tabular data.
 
-Raw data: [`serialization_output_size_report.json`](benchmarks/archives/benchmark_results/serialization_output_size_report.json).
-
 #### Performance test methodology
 - ***Metrics:*** To evaluate the performance of BitSerializer, we measure the number of fields processed per millisecond (`fields/ms`) during serialization and deserialization. This metric allows us to objectively compare the efficiency of different formats and libraries.
 - **Test model:** The [test model](benchmarks/archives/test_model.h) consists of an array of objects containing various data types compatible with all supported formats. This ensures a fair comparison of formats since the same data structure is used for all tests.
@@ -214,7 +211,7 @@ Raw data: [`serialization_output_size_report.json`](benchmarks/archives/benchmar
 #### Performance test results
 ![image info](benchmarks/archives/benchmark_results/serialization_speed_chart.png)
 
-Raw data: [`serialization_speed_report.json`](benchmarks/archives/benchmark_results/serialization_speed_report.json). The benchmark implementation and methodology are described in [benchmarks/archives/README.md](benchmarks/archives/README.md).
+Raw data: [`serialization_speed_report.json`](benchmarks/archives/benchmark_results/serialization_speed_report.json) (compiled/tested on Win/clang-cl/CXX23).
 
 In the current benchmark, the built-in JSON archive is faster than RapidJSON on both save and load, and MsgPack is faster than msgpack-cxx. The XML and YAML archives stay close to their base libraries, with the overhead of the unified abstraction. CSV is the most compact format, but has no direct competitor in this benchmark. For most applications, BitSerializer provides a good combination of reliability, feature completeness and performance.
 
@@ -313,7 +310,7 @@ $ sudo cmake --build bitserializer/build --config Debug --target install
 $ sudo cmake --build bitserializer/build --config Release --target install
 ```
 By default, will be built a static library, add the CMake parameter `-DBUILD_SHARED_LIBS=ON` to build shared.
-You will also need to install dev-packages of base libraries (CSV and MsgPack archives do not require any dependencies), currently available only `libpugixml-dev`, the RapidYaml library needs to be compiled manually.
+You will also need to install dev-packages of base libraries (the built-in JSON, CSV and MsgPack archives do not require any dependencies), currently available only `libpugixml-dev`, the RapidYaml library needs to be compiled manually.
 
 > [!IMPORTANT]
 > Make sure your application and library are compiled with the same options (C++ standard, optimization flags, runtime type, etc.) to avoid binary incompatibility issues.
@@ -365,7 +362,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 The built-in archives (JSON, CSV, MsgPack) are self-contained (optional fast_float acceleration is auto-detected) and are the simplest option for `FetchContent`. Archives based on third-party libraries (`PugiXml`, `RapidYAML`) rely on `find_package()`, so make sure their dependencies are discoverable (for example, by setting the VCPKG toolchain file) before `FetchContent_MakeAvailable()`.
 
 > [!NOTE]
-> Replace `<version-tag>` with the [latest release](https://github.com/PavelKisliak/BitSerializer/releases) tag to pin a specific version; `GIT_TAG` can also be a branch name or a commit hash. The built-in JSON archive (`BitSerializer::json-archive`) is available on `master`; if it is not yet available via your package manager, use `GIT_TAG master` or a prebuilt package.
+> Replace `<version-tag>` with the [latest release](https://github.com/PavelKisliak/BitSerializer/releases) tag to pin a specific version; `GIT_TAG` can also be a branch name or a commit hash. The built-in JSON archive (`BitSerializer::json-archive`) is available since 0.90.0; if your package manager does not provide it yet, use the release tag with `FetchContent` or a prebuilt package.
 
 > [!TIP]
 > Add `GIT_SHALLOW TRUE` to `FetchContent_Declare()` for a faster clone when `GIT_TAG` is a tag or branch (it is ignored for commit hashes):
@@ -1341,7 +1338,7 @@ This occurs in API gateways, event routers, and integration points where your se
 BitSerializer efficiently handles these scenarios with its payload passthrough feature.
 
 > [!NOTE]
-> Currently the data passthrough is supported by the JSON and MsgPack archives.
+> Payload passthrough is available for the JSON and MsgPack archives.
 
 ```cpp
 using namespace BitSerializer;
@@ -1388,6 +1385,7 @@ BitSerializer::SaveObject<JsonArchive>(envelope, routedMessage);
 
 This approach minimizes processing overhead for pass-through fields while maintaining container-level validation (e.g., ensuring required fields exist).
 The passthrough payload is re-emitted verbatim: the built-in JSON and MsgPack archives preserve the captured bytes exactly, without re-parsing or re-formatting.
+The payload is stored as plain text (or raw bytes for MsgPack). Loading scans it only to determine its extent (malformed syntax can still be reported), while saving emits it as-is without validation; modifying it through `RawPayload::Get()` is the caller's responsibility.
 
 ### Conditional loading and versioning
 The functional style of serialization used in BitSerializer has one advantage over the declarative one - you can write branches depending on the data.
